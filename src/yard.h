@@ -1,5 +1,6 @@
 #pragma once
 #include "petwindow.h"
+#include "petmenu.h"
 #include "store.h"
 #include "visit.h"
 #include <QMenu>
@@ -28,6 +29,7 @@ class Yard final : public QObject {
     bool suspended() const { return m_pauses.toInt() != 0; }
     bool canVisit() const;
     void buildMenu();
+    void openPetMenu(QPoint position);
     void positionGuest();
     void setHidden(bool hidden);
     void setQuiet(bool quiet);
@@ -42,6 +44,7 @@ class Yard final : public QObject {
     std::unique_ptr<PetWindow> m_guest;
     Visit m_visit;
     QMenu m_menu;
+    std::unique_ptr<PetMenu> m_popup, m_guestPopup;
     QSystemTrayIcon m_tray;
     QDialog m_bubble;
     QLabel *m_message = nullptr;

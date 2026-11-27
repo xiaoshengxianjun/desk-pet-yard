@@ -57,7 +57,7 @@ Yard::Yard(Store &store, const QJsonObject &prefs, bool testing)
     buildMenu();
     connect(&m_pet, &PetWindow::feedRequested, this, &Yard::feed);
     connect(&m_pet, &PetWindow::homeChanged, this, &Yard::savePrefs);
-    connect(&m_pet, &PetWindow::menuRequested, this, [this](QPoint p) { m_menu.popup(p); });
+    connect(&m_pet, &PetWindow::menuRequested, this, &Yard::openPetMenu);
     connect(&m_visit, &Visit::failed, this, [this](const QString &text) {
         if (!m_testing)
             QMessageBox::information(nullptr, QStringLiteral("宠物串门"), text);
@@ -77,13 +77,15 @@ Yard::Yard(Store &store, const QJsonObject &prefs, bool testing)
                 if (m_guest)
                     m_guest->play("eat");
             });
-            connect(m_guest.get(), &PetWindow::menuRequested, this, [this](QPoint p) { m_menu.popup(p); });
+            m_guestPopup = std::make_unique<PetMenu>(*m_guest, *m_tripEnd);
             showBubble(QStringLiteral("邻居家的%1来串门了。").arg(petType(species).label));
         }
     });
     connect(&m_visit, &Visit::ended, this, [this] {
         // Disconnecting may happen from an input event on the guest window.
         if (m_guest) {
+            m_guestPopup->close();
+            m_guestPopup.release()->deleteLater();
             m_guest->hidePet();
             m_guest.release()->deleteLater();
         }
@@ -122,6 +124,7 @@ Yard::~Yard() {
     m_pet.hidePet();
     m_visit.disconnect(this);
     m_visit.finish();
+    m_popup->close();
     m_menu.close();
     m_tray.hide();
 }
@@ -157,18 +160,22 @@ void Yard::buildMenu() {
     m_menu.setTitle(QStringLiteral("桌角小院"));
     m_menu.addSection(QStringLiteral("%1 · 桌角小院").arg(QString(m_name).replace('&', "&&")));
     m_feed = m_menu.addAction(QStringLiteral("喂%1").arg(petType(m_pet.species()).food), this, &Yard::feed);
-    m_menu.addAction(QStringLiteral("散散步"), this, [this] {
-        if (!m_away) {
+    auto *motions = new QActionGroup(&m_menu);
+    auto addMotion = [&](const QString &label, const QString &clip) {
+        auto *action = m_menu.addAction(label, this, [this, clip] {
+            if (m_away || suspended() || m_pending)
+                return;
             setHidden(false);
-            m_pet.play("walk");
-        }
-    });
-    m_menu.addAction(QStringLiteral("跑一圈"), this, [this] {
-        if (!m_away) {
-            setHidden(false);
-            m_pet.play("run");
-        }
-    });
+            m_bubble.hide();
+            m_pet.play(clip);
+        });
+        action->setObjectName(clip);
+        motions->addAction(action);
+    };
+    addMotion(QStringLiteral("散散步"), "walk");
+    addMotion(QStringLiteral("跑一跑"), "run");
+    addMotion(QStringLiteral("发疯（%1 秒）").arg(PetWindow::frenzyDurationSeconds), "frenzy");
+    m_menu.addSeparator();
     auto *pets = m_menu.addMenu(QStringLiteral("切换宠物"));
     auto *petGroup = new QActionGroup(pets);
     for (const auto &type : petTypes()) {
@@ -207,9 +214,9 @@ void Yard::buildMenu() {
             savePrefs();
         });
     }
-    m_menu.addSeparator();
-    m_menu.addAction(QStringLiteral("定时提醒…"), this, &Yard::editReminder)->setObjectName("editReminder");
-    m_menu.addAction(QStringLiteral("查看待处理提醒"), this, [this] {
+    auto *reminders = m_menu.addMenu(QStringLiteral("提醒"));
+    reminders->addAction(QStringLiteral("定时提醒…"), this, &Yard::editReminder)->setObjectName("editReminder");
+    reminders->addAction(QStringLiteral("查看待处理提醒"), this, [this] {
         if (m_away)
             m_visit.finish();
         setHidden(false);
@@ -223,13 +230,16 @@ void Yard::buildMenu() {
     visits->addAction(QStringLiteral("用邀请去做客…"), this, &Yard::travel);
     m_tripEnd = visits->addAction(QStringLiteral("提前结束拜访"), this, [this] { m_visit.finish(); });
     m_tripEnd->setEnabled(false);
+    m_menu.addSeparator();
     m_quietItem = m_menu.addAction(QStringLiteral("安静模式"));
+    m_quietItem->setObjectName("quiet");
     m_quietItem->setCheckable(true);
     m_quietItem->setChecked(m_quiet);
     connect(m_quietItem, &QAction::toggled, this, &Yard::setQuiet);
-    m_show = m_menu.addAction(QStringLiteral("收起到托盘 / 菜单栏"));
+    auto *location = m_menu.addMenu(QStringLiteral("桌面位置"));
+    m_show = location->addAction(QStringLiteral("收起宠物"));
     connect(m_show, &QAction::triggered, this, [this] { setHidden(!m_hidden); });
-    m_menu.addAction(QStringLiteral("回到右下角"), this, [this] {
+    location->addAction(QStringLiteral("回到右下角"), this, [this] {
         m_visit.finish();
         m_pet.restoreHome({});
         setHidden(false);
@@ -242,6 +252,14 @@ void Yard::buildMenu() {
     quit->setObjectName("quitYard");
     quit->setMenuRole(QAction::QuitRole);
     quit->setShortcut(QKeySequence::Quit);
+    m_popup = std::make_unique<PetMenu>(m_menu);
+    auto refresh = [this, motions] { motions->setEnabled(!m_away && !suspended() && !m_pending); };
+    connect(&m_menu, &QMenu::aboutToShow, this, refresh);
+    connect(m_popup.get(), &QMenu::aboutToShow, this, refresh);
+}
+
+void Yard::openPetMenu(QPoint position) {
+    m_popup->openAt(position, m_name, m_pet.species(), m_pet.scalePercent());
 }
 
 void Yard::setHidden(bool hidden) {
@@ -258,7 +276,7 @@ void Yard::setHidden(bool hidden) {
         m_pet.hidePet();
     } else if (!m_away && !suspended())
         m_pet.showPet();
-    m_show->setText(hidden ? QStringLiteral("显示宠物") : QStringLiteral("收起到托盘 / 菜单栏"));
+    m_show->setText(hidden ? QStringLiteral("显示宠物") : QStringLiteral("收起宠物"));
     if (!hidden && m_pending && !m_quiet)
         showBubble(m_store.read(reminderKey)["text"].toString(), true);
 }
@@ -280,6 +298,7 @@ void Yard::setSuspended(bool pause, PauseSource source) {
     if (suspended() == wasSuspended)
         return;
     if (suspended()) {
+        m_popup->close();
         m_visit.finish();
         m_bubble.hide();
         m_pet.hidePet();

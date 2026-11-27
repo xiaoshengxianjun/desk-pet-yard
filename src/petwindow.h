@@ -1,4 +1,5 @@
 #pragma once
+#include "frenzyroute.h"
 #include "pettype.h"
 #include <QElapsedTimer>
 #include <QHash>
@@ -15,6 +16,7 @@ class PetWindow final : public QQuickView {
     Q_PROPERTY(bool facingLeft READ facingLeft NOTIFY facingChanged)
     Q_PROPERTY(QUrl atlasSource READ atlasSource NOTIFY appearanceChanged)
   public:
+    static constexpr int frenzyDurationSeconds = 10;
     PetWindow(const QString &species, int scale, bool visitor = false);
     int tile() const { return m_tile; }
     int columns() const { return m_columns; }
@@ -57,6 +59,10 @@ class PetWindow final : public QQuickView {
         QList<QRegion> masks, mirrors;
     };
     static Atlas loadAtlas(const QString &assetBase, QSize target);
+    bool isRoaming() const { return m_action == "frenzy" || m_action == "returnHome"; }
+    bool isTravelling() const { return m_action == "run" || isRoaming(); }
+    void startTravel(const QString &action);
+    void advanceTravel();
     void advance();
     void scheduleIdle();
     void display(int frame);
@@ -68,10 +74,14 @@ class PetWindow final : public QQuickView {
     QList<QRegion> m_masks, m_mirrors;
     QTimer m_tick, m_idle;
     QElapsedTimer m_motion;
+    QPointF m_travelPosition;
+    FrenzyRoute m_frenzyRoute;
+    QPoint m_destination, m_runStart;
+    qint64 m_lastTravelStep = 0;
     int m_scale = 0;
     QString m_species, m_action = "idle", m_screenName;
     int m_tile = 0, m_columns = 1, m_rows = 1, m_loops = 0;
     QPoint m_inset{22, 12}, m_press, m_pressWindow;
     double m_x = 0;
-    bool m_left = true, m_quiet = false, m_drag = false, m_pressed = false, m_visitor;
+    bool m_left = true, m_quiet = false, m_drag = false, m_pressed = false, m_grabbedRoaming = false, m_visitor;
 };

@@ -25,6 +25,16 @@ jobs:
       - if: runner.os == 'Windows'
         uses: ilammy/msvc-dev-cmd@v1
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Check release tag against the configured application version
+        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          tag = os.environ["GITHUB_REF_NAME"]
+          cache = Path("build/CMakeCache.txt").read_text(encoding="utf-8").splitlines()
+          if f"CMAKE_PROJECT_VERSION:STATIC={tag[1:]}" not in cache:
+              raise SystemExit(f"Tag {tag} does not match the CMake project version")
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
       - run: cmake --install build --prefix "${{ github.workspace }}/stage"
@@ -54,3 +64,46 @@ jobs:
         with:
           name: DeskPetYard-${{ runner.os }}
           path: DeskPetYard-*.zip
+          if-no-files-found: error
+  release:
+    needs: desktop
+    if: github.event_name == 'push' && github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+    runs-on: ubuntu-latest
+    concurrency: release-${{ github.ref }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: DeskPetYard-*
+          path: packages
+          merge-multiple: true
+      - name: Publish native builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="${GITHUB_REF_NAME#v}"
+          mac="packages/DeskPetYard-${version}-macOS.zip"
+          win="packages/DeskPetYard-${version}-Windows-x64.zip"
+          mv packages/DeskPetYard-macOS.zip "$mac"
+          mv packages/DeskPetYard-Windows-x64.zip "$win"
+          unzip -tq "$mac"
+          unzip -tq "$win"
+          if info=$(gh release view "$GITHUB_REF_NAME" --json isDraft,assets); then
+            if jq -e '.isDraft' <<< "$info" > /dev/null; then
+              gh release upload "$GITHUB_REF_NAME" "$mac" "$win" --clobber
+              gh release edit "$GITHUB_REF_NAME" --draft=false
+            else
+              jq -e --arg mac "${mac##*/}" --arg win "${win##*/}" \
+                '[.assets[] | select(.state == "uploaded" and .size > 0) | .name] |
+                 (index($mac) != null and index($win) != null)' <<< "$info"
+            fi
+          else
+            gh release create "$GITHUB_REF_NAME" "$mac" "$win" --verify-tag \
+              --title "桌角小院 $version" --notes-from-tag
+          fi

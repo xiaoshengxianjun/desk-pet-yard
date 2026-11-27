@@ -17,6 +17,10 @@ void configurePetPanel(QWindow *window);
 
 namespace {
 constexpr QSize originalSize(180, 160);
+// Logical pixels per second, shared by the menu actions and both phases of roaming.
+constexpr double runSpeed = 98.0;
+constexpr double walkSpeed = 43.0;
+constexpr int frenzyMultiplier = 2;
 }
 
 PetWindow::Atlas PetWindow::loadAtlas(const QString &assetBase, QSize target) {
@@ -80,18 +84,24 @@ PetWindow::PetWindow(const QString &species, int scale, bool visitor) : m_visito
     connect(&m_tick, &QTimer::timeout, this, &PetWindow::advance);
     connect(&m_idle, &QTimer::timeout, this, [this] {
         const int pick = QRandomGenerator::global()->bounded(10);
-        play(pick < 6 ? "idle" : pick < 9 ? "walk" : "run");
+        play(pick < 6 ? "idle" : pick < 9 ? "walk" : "jog");
     });
     for (auto *s : QGuiApplication::screens())
         observeScreen(s);
     connect(qApp, &QGuiApplication::screenAdded, this, &PetWindow::observeScreen);
     connect(qApp, &QGuiApplication::screenRemoved, this,
-            [this] { QTimer::singleShot(0, this, [this] { setPosition(anchor()); }); });
+            [this] { QTimer::singleShot(0, this, [this] {
+                if (isTravelling())
+                    rest();
+                setPosition(anchor());
+            }); });
 }
 
 void PetWindow::observeScreen(QScreen *s) {
-    connect(s, &QScreen::availableGeometryChanged, this, [this] {
-        if (!m_drag)
+    connect(s, &QScreen::availableGeometryChanged, this, [this, s] {
+        if (isTravelling() && screen() == s)
+            rest();
+        if (!m_drag && !isTravelling())
             setPosition(anchor());
     });
 }
@@ -188,14 +198,17 @@ void PetWindow::showPet() {
     if (QGuiApplication::platformName() == "cocoa")
         configurePetPanel(this);
 #endif
+    setPosition(anchor()); // The native window may be repositioned when first shown.
     rest();
 }
 
 void PetWindow::hidePet() {
     m_tick.stop();
     m_idle.stop();
-    m_pressed = m_drag = false;
+    m_pressed = m_drag = m_grabbedRoaming = false;
     hide();
+    if (isTravelling())
+        rest();
 }
 
 void PetWindow::scheduleIdle() {
@@ -206,32 +219,129 @@ void PetWindow::scheduleIdle() {
 void PetWindow::rest() {
     m_tick.stop();
     m_idle.stop();
+    if (isRoaming())
+        setPosition(anchor());
     m_action = "idle";
     display(0);
     scheduleIdle();
 }
 
 void PetWindow::play(const QString &action) {
-    if (!isVisible() || !m_clips.contains(action))
+    if (!isVisible())
         return;
+    if (action == "frenzy" || action == "run") {
+        startTravel(action);
+        return;
+    }
+    const auto clip = m_clips.constFind(action == "jog" ? QStringLiteral("run") : action);
+    if (clip == m_clips.cend())
+        return;
+    const bool localMovement = action == "walk" || action == "jog";
+    if (isRoaming() && !localMovement)
+        setPosition(anchor());
     m_idle.stop();
     m_action = action;
-    const auto clip = m_clips.value(action);
-    m_loops = action == "run" || action == "walk" ? 3 : 1;
-    if (action == "walk" || action == "run") {
+    m_loops = localMovement ? 3 : 1;
+    if (localMovement) {
         m_x = x();
         setLeft(x() >= anchor().x() - 55);
     }
-    display(clip.first);
+    display(clip->first);
     m_motion.start();
-    m_tick.start(1000 / clip.fps);
+    m_tick.setTimerType(Qt::CoarseTimer);
+    m_tick.start(1000 / clip->fps);
+}
+
+void PetWindow::startTravel(const QString &action) {
+    if (!screen() || !m_clips.contains("run") || !m_clips.contains("walk"))
+        return;
+    m_idle.stop();
+    m_action = action;
+    m_travelPosition = position();
+    if (action == "run") {
+        m_runStart = position();
+        const QRect area = screen()->availableGeometry();
+        const int left = area.left();
+        const int right = std::max(left, area.right() + 1 - width());
+        const int edge = x() - left > right - x() ? left : right;
+        m_destination = QPoint(edge, m_runStart.y());
+        if (m_destination == m_runStart) {
+            rest();
+            return;
+        }
+    } else {
+        const QRect area = screen()->availableGeometry();
+        m_frenzyRoute = FrenzyRoute(QRect(area.topLeft(), bounded(area.bottomRight(), screen())));
+        m_destination = m_frenzyRoute.targetFor(m_travelPosition, 0, *QRandomGenerator::global());
+    }
+    m_lastTravelStep = 0;
+    m_motion.start();
+    const auto run = m_clips.value("run");
+    if (m_destination.x() != x())
+        setLeft(m_destination.x() < x());
+    display(run.first);
+    m_tick.setTimerType(Qt::PreciseTimer);
+    const int fps = run.fps * (action == "frenzy" ? frenzyMultiplier : 1);
+    m_tick.start(1000 / fps);
+}
+
+void PetWindow::advanceTravel() {
+    const qint64 elapsed = m_motion.elapsed();
+    const bool returning = m_action == "returnHome";
+    const bool frenzy = m_action == "frenzy";
+    if (frenzy && elapsed >= frenzyDurationSeconds * 1000) {
+        // Walking starts at the visible endpoint when the running time expires.
+        m_action = "returnHome";
+        m_travelPosition = position();
+        m_destination = anchor();
+        m_motion.restart();
+        m_lastTravelStep = 0;
+        const auto walk = m_clips.value("walk");
+        if (m_destination.x() != x())
+            setLeft(m_destination.x() < x());
+        display(walk.first);
+        m_tick.start(1000 / walk.fps);
+        return;
+    }
+
+    const QPointF delta = QPointF(m_destination) - m_travelPosition;
+    const double remaining = std::hypot(delta.x(), delta.y());
+    const qint64 stepMs = std::min<qint64>(elapsed - m_lastTravelStep, 120);
+    m_lastTravelStep = elapsed;
+    const int multiplier = frenzy ? frenzyMultiplier : 1;
+    const double step = (returning ? walkSpeed : runSpeed * multiplier) * stepMs / 1000.0;
+    const bool arrived = remaining <= step;
+    m_travelPosition = arrived ? QPointF(m_destination) : m_travelPosition + delta * (step / remaining);
+    const bool previousFacing = m_left;
+    if (delta.x() != 0)
+        setLeft(delta.x() < 0);
+    setPosition(m_travelPosition.toPoint());
+    if (frenzy) {
+        m_destination = m_frenzyRoute.targetFor(m_travelPosition, elapsed, *QRandomGenerator::global());
+    } else if (arrived) {
+        if (m_action == "run" && m_destination != m_runStart) {
+            m_destination = m_runStart;
+            setLeft(m_runStart.x() < x());
+        } else {
+            rest();
+            return;
+        }
+    }
+    const auto clip = m_clips.value(returning ? "walk" : "run");
+    const int frame = clip.first + int(elapsed * clip.fps * multiplier / 1000) % clip.count;
+    if (frame != m_tile || previousFacing != m_left)
+        display(frame);
 }
 
 void PetWindow::advance() {
-    const auto clip = m_clips.value(m_action);
-    if (m_action == "walk" || m_action == "run") {
+    if (isTravelling()) {
+        advanceTravel();
+        return;
+    }
+    const auto clip = m_clips.value(m_action == "jog" ? QStringLiteral("run") : m_action);
+    if (m_action == "walk" || m_action == "jog") {
         const double distance =
-            std::min<qint64>(120, m_motion.restart()) * (m_action == "walk" ? .043 : .098);
+            std::min<qint64>(120, m_motion.restart()) * (m_action == "walk" ? walkSpeed : runSpeed) / 1000.0;
         const QPoint base = anchor();
         const int lo = bounded(base - QPoint(150, 0), screen()).x();
         const int hi = bounded(base + QPoint(75, 0), screen()).x();
@@ -239,7 +349,9 @@ void PetWindow::advance() {
             setLeft(false);
         if (m_x >= hi)
             setLeft(true);
-        m_x = std::clamp(m_x + (m_left ? -distance : distance), double(lo), double(hi));
+        // An interrupted long run can start this walk outside the normal range.
+        m_x = std::clamp(m_x + (m_left ? -distance : distance),
+                         std::min(m_x, double(lo)), std::max(m_x, double(hi)));
         setX(qRound(m_x));
     }
     int next = m_tile + 1;
@@ -261,6 +373,9 @@ void PetWindow::mousePressEvent(QMouseEvent *e) {
         m_drag = false;
         m_press = e->globalPosition().toPoint();
         m_pressWindow = position();
+        m_grabbedRoaming = isRoaming();
+        if (m_grabbedRoaming)
+            m_action = "idle"; // Keep the grabbed position as the start of a possible drag.
         rest();
     }
     e->accept();
@@ -292,9 +407,11 @@ void PetWindow::mouseReleaseEvent(QMouseEvent *e) {
             emit homeChanged();
         }
     } else {
+        if (m_grabbedRoaming)
+            setPosition(anchor());
         emit feedRequested();
     }
-    m_drag = false;
+    m_drag = m_grabbedRoaming = false;
     if (!m_tick.isActive())
         scheduleIdle();
 }

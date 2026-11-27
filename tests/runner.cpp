@@ -12,6 +12,9 @@
 
 int testAdoption();
 int testLifecycle(QApplication &app);
+int testFrenzy(Yard &yard, Store &store, bool dragHome);
+int testFrenzyTurns();
+int testEdgeRun(Yard &yard, bool startOnLeft);
 
 namespace {
 int testVisit(QApplication &app) {
@@ -68,6 +71,24 @@ int testPrototype(QApplication &app, Yard &yard, Store &store) {
     QTimer::singleShot(200, &app, [&] {
         auto &pony = yard.pet();
         expect(pony.valid() && pony.isVisible(), "QML window");
+        {
+            PetWindow guest("calf", defaultPetScale, true);
+            guest.showPet();
+            QAction endVisit;
+            PetMenu menu(guest, endVisit);
+            guest.menuRequested(guest.position());
+            auto *detail = menu.findChild<QLabel *>("petDetail");
+            expect(menu.isVisible() && detail && detail->text().contains(QStringLiteral("小牛")),
+                   "visitor popup shows the guest");
+            const auto commands = menu.actions();
+            if (commands.size() == 3 && commands[1]->text() == QStringLiteral("喂三叶草")) {
+                commands[1]->trigger();
+                expect(commands[2] == &endVisit && guest.action() == "eat" && pony.action() != "eat",
+                       "visitor feed acts on guest only");
+            } else {
+                expect(false, "visitor feed and end-visit commands");
+            }
+        }
         const auto raster = pony.grabWindow().convertToFormat(QImage::Format_ARGB32);
         int coatPixels = 0, transparent = 0;
         for (int y = 0; y < raster.height(); ++y)
@@ -199,6 +220,8 @@ int main(int argc, char **argv) {
     QApplication app(argc, argv);
     configureYardApp(app);
     const auto args = app.arguments();
+    if (args.contains("--smoke-frenzy-turns"))
+        return testFrenzyTurns();
     if (args.contains("--smoke-lan"))
         return testVisit(app);
     if (args.contains("--smoke-adoption"))
@@ -219,18 +242,27 @@ int main(int argc, char **argv) {
         return timedOut ? 9 : result;
     }
     const bool sampleIdle = args.contains("--smoke-idle");
-    if (!sampleIdle && !args.contains("--smoke-test"))
+    const bool dragHome = args.contains("--smoke-frenzy-left");
+    const bool frenzy = args.contains("--smoke-frenzy") || dragHome;
+    const bool leftEdgeRun = args.contains("--smoke-edge-run-left");
+    const bool edgeRun = leftEdgeRun || args.contains("--smoke-edge-run");
+    if (!sampleIdle && !frenzy && !edgeRun && !args.contains("--smoke-test"))
         return 64;
     QTemporaryDir temp;
     if (!temp.isValid())
         return 1;
     Store store(temp.path());
-    if (!store.ready() || !store.write("pet", {{"species", "pony"}, {"coat", "chestnut"}, {"name", "Smoke"},
-                                             {"quiet", sampleIdle}, {"introduced", true}}))
+    const auto &type = petType(dragHome || leftEdgeRun ? "calf" : "pony");
+    if (!store.ready() || !store.write("pet", {{"species", type.species}, {"coat", type.coat}, {"name", QStringLiteral("栗子")},
+                                             {"quiet", sampleIdle || frenzy || edgeRun}, {"introduced", true}}))
         return 3;
     Yard yard(store, true);
     if (!yard.ready())
         return 4;
+    if (frenzy)
+        return testFrenzy(yard, store, dragHome);
+    if (edgeRun)
+        return testEdgeRun(yard, leftEdgeRun);
     if (sampleIdle) {
         int frames = 0;
         QObject::connect(&yard.pet(), &PetWindow::frameChanged, &app, [&] { ++frames; });
