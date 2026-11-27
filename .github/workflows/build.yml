@@ -27,7 +27,23 @@ jobs:
       - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
       - run: cmake --build build --parallel
       - run: ctest --test-dir build --output-on-failure
-      - run: cmake --install build --prefix stage
+      - run: cmake --install build --prefix "${{ github.workspace }}/stage"
+      - if: runner.os == 'Windows'
+        name: Verify packaged Windows runtime
+        shell: pwsh
+        run: |
+          $bin = (Resolve-Path stage/bin).Path
+          $test = Join-Path $bin 'DeskPetYardTests.exe'
+          Copy-Item build/DeskPetYardTests.exe $test
+          $env:Path = "$bin;$env:SystemRoot/System32;$env:SystemRoot"
+          $env:QT_PLUGIN_PATH = $null
+          $env:QML2_IMPORT_PATH = $null
+          $env:QML_IMPORT_PATH = $null
+          $env:QT_QPA_PLATFORM = 'windows'
+          $env:QT_QUICK_BACKEND = 'software'
+          & $test --smoke-idle
+          if ($LASTEXITCODE -ne 0) { throw "Packaged desktop runtime failed ($LASTEXITCODE)" }
+          Remove-Item $test
       - if: runner.os == 'macOS'
         run: |
           sh tools/sign_macos_dev.sh stage/DeskPetYard.app

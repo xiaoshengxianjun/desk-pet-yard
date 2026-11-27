@@ -31,7 +31,7 @@
 ~/Qt/6.8.3/macos/bin/qt-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-cmake --install build --prefix dist/native
+cmake --install build --prefix "$PWD/dist/native"
 sh tools/sign_macos_dev.sh dist/native/DeskPetYard.app
 open dist/native/DeskPetYard.app
 ```
@@ -46,7 +46,7 @@ open dist/native/DeskPetYard.app
 C:\Qt\6.8.3\msvc2022_64\bin\qt-cmake.bat -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
 cmake --build build --parallel
 ctest --test-dir build --output-on-failure
-cmake --install build --prefix dist/native
+cmake --install build --prefix "%CD%/dist/native"
 dist\native\bin\DeskPetYard.exe
 ```
 
