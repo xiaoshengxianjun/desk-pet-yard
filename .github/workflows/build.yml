@@ -75,6 +75,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          # Fetch the tag object itself so gh can read annotated release notes.
+          ref: ${{ github.ref }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v4
@@ -87,6 +89,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$(git rev-parse "$GITHUB_SHA^{commit}")"
           version="${GITHUB_REF_NAME#v}"
           mac="packages/DeskPetYard-${version}-macOS.zip"
           win="packages/DeskPetYard-${version}-Windows-x64.zip"
