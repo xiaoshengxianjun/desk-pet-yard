@@ -1,0 +1,40 @@
+name: Desktop prototype
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: clang_64
+          - os: windows-2022
+            arch: win64_msvc2022_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: ${{ matrix.arch }}
+          cache: true
+      - if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+      - run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - run: cmake --build build --parallel
+      - run: ctest --test-dir build --output-on-failure
+      - run: cmake --install build --prefix stage
+      - if: runner.os == 'macOS'
+        run: |
+          sh tools/sign_macos_dev.sh stage/DeskPetYard.app
+          ditto -c -k --keepParent stage/DeskPetYard.app DeskPetYard-macOS.zip
+      - if: runner.os == 'Windows'
+        run: Compress-Archive -Path stage/* -DestinationPath DeskPetYard-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DeskPetYard-${{ runner.os }}
+          path: DeskPetYard-*.zip

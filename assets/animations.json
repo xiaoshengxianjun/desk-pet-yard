@@ -1,0 +1,33 @@
+{
+  "width": 288,
+  "height": 256,
+  "columns": 8,
+  "rows": 7,
+  "actions": {
+    "idle": {
+      "first": 0,
+      "count": 8,
+      "fps": 10
+    },
+    "walk": {
+      "first": 8,
+      "count": 12,
+      "fps": 16
+    },
+    "run": {
+      "first": 20,
+      "count": 12,
+      "fps": 22
+    },
+    "eat": {
+      "first": 32,
+      "count": 12,
+      "fps": 12
+    },
+    "alert": {
+      "first": 44,
+      "count": 8,
+      "fps": 12
+    }
+  }
+}
