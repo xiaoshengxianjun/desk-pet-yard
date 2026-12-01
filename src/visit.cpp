@@ -143,7 +143,7 @@ void Visit::receive() {
         return;
     }
     if (!m_outgoing && words.size() == 3 && words[0] == "VISIT" &&
-        (words[1] == "chestnut" || words[1] == "piebald" || words[1] == "mist")) {
+        petForCoat(words[1])) {
         m_coat = words[1];
         if (words[2] != proof("guest")) {
             fail(QStringLiteral("邀请验证失败。"));
@@ -161,7 +161,7 @@ void Visit::receive() {
     m_arrived = true;
     m_sessionTimer.start(30000);
     // Older peers use "mist" for a pony; authenticate that original token before mapping it.
-    emit arrived(m_outgoing, m_coat == "piebald" ? QStringLiteral("calf") : QStringLiteral("pony"));
+    emit arrived(m_outgoing, petForCoat(m_coat)->species);
 }
 
 void Visit::fail(const QString &text) {

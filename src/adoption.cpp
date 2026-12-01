@@ -32,9 +32,11 @@ bool ensurePetAdopted(Store &store, bool *newlyAdopted) {
     const auto pet = store.read("pet");
     if (hasProfile(pet))
         return true;
-    if (pet["species"] == "pony" && pet["coat"] == "mist" && validPetName(pet["name"].toString().trimmed())) {
+    const auto *previous = petForCoat(pet["coat"].toString().toLatin1());
+    if (previous && pet["species"] == previous->species && pet["coat"] != previous->coat &&
+        validPetName(pet["name"].toString().trimmed())) {
         auto updated = pet;
-        updated["coat"] = petType("pony").coat;
+        updated["coat"] = previous->coat;
         if (store.write("pet", updated))
             return true;
     }

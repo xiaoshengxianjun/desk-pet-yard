@@ -7,8 +7,10 @@ struct PetType {
     QString assetBase() const { return ":/assets/" + species + "/" + coat; }
 };
 
-const std::array<PetType, 2> &petTypes();
+const std::array<PetType, 4> &petTypes();
 const PetType &petType(const QString &species);
+
+const PetType *petForCoat(const QByteArray &coat);
 
 inline constexpr std::array<int, 4> petScales{60, 75, 100, 125};
 inline constexpr int defaultPetScale = 75;

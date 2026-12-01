@@ -7,11 +7,14 @@
 #include <QCheckBox>
 #include <QDateTime>
 #include <QHeaderView>
+#include <QGridLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPushButton>
+#include <QScreen>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QStackedWidget>
 #include <QToolButton>
@@ -125,7 +128,14 @@ Home::Home(Store &store, bool adopting)
     nav->addWidget(label(QStringLiteral("桌面宠物管理"), "railCaption"));
     nav->addSpacing(22);
     m_pages = new QStackedWidget;
-    m_pages->addWidget(profilePage());
+    auto *profile = new QScrollArea;
+    profile->setObjectName("profileScroll");
+    profile->setFrameShape(QFrame::NoFrame);
+    profile->setWidgetResizable(true);
+    profile->setWidget(profilePage());
+    profile->widget()->setAutoFillBackground(false);
+    profile->viewport()->setAutoFillBackground(false);
+    m_pages->addWidget(profile);
     m_pages->addWidget(tasksPage());
     m_pages->addWidget(visitsPage());
     auto *navigation = new QButtonGroup(this);
@@ -160,7 +170,7 @@ Home::Home(Store &store, bool adopting)
     }
     shell->addWidget(rail);
     shell->addWidget(m_pages, 1);
-    resize(660, 460);
+    resize(660, qMin(520, screen()->availableGeometry().height() - 60));
     validate();
     refreshTasks();
 }
@@ -183,7 +193,7 @@ QWidget *Home::profilePage() {
     const auto pet = m_store.read("pet");
     m_savedName = pet["name"].toString();
     m_savedSpecies = pet["species"].toString();
-    auto *cards = new QHBoxLayout;
+    auto *cards = new QGridLayout;
     cards->setSpacing(12);
     m_choices = new QButtonGroup(this);
     for (const auto &type : petTypes()) {
@@ -193,13 +203,14 @@ QWidget *Home::profilePage() {
         card->setAccessibleName(type.label);
         card->setText(type.label);
         card->setIcon(QIcon(type.assetBase() + "-portrait.png"));
-        card->setIconSize({144, 111});
+        card->setIconSize({118, 86});
         card->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         card->setFocusPolicy(Qt::StrongFocus);
         card->setCheckable(true);
         m_choices->addButton(card);
-        cards->addWidget(card);
+        const int slot = cards->count();
+        cards->addWidget(card, slot / 2, slot % 2);
         connect(card, &QToolButton::toggled, card, [card, title = type.label](bool on) {
             card->setText(on ? QStringLiteral("✓  ") + title : title);
         });

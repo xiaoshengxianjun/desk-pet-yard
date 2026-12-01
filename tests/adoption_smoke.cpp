@@ -3,6 +3,8 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QLineEdit>
+#include <QScrollArea>
+#include <QScrollBar>
 #include <QSqlQuery>
 #include <QTemporaryDir>
 #include <QToolButton>
@@ -63,6 +65,16 @@ int testAdoption() {
             check(!f.confirm->isEnabled(), "name alone is insufficient");
             f.chestnut->click();
             check(f.confirm->isEnabled(), "valid selection and name");
+            f.window->resize(660, 400);
+            auto *scroll = f.window->findChild<QScrollArea *>("profileScroll");
+            check(scroll && f.window->height() <= 400 && scroll->verticalScrollBar()->maximum() > 0,
+                  "short screen can scroll through the pet cards");
+            if (scroll) {
+                scroll->ensureWidgetVisible(f.confirm);
+                check(scroll->viewport()->rect().contains(f.confirm->mapTo(scroll->viewport(), QPoint(0, 0))) &&
+                          scroll->viewport()->rect().contains(f.confirm->mapTo(scroll->viewport(), f.confirm->rect().bottomRight())),
+                      "adoption confirmation is fully reachable");
+            }
             f.window->close();
         }) && opened, "closing cancels");
         check(store.read("pet").isEmpty(), "cancel leaves no adoption record");
@@ -133,6 +145,17 @@ int testAdoption() {
         check(openWith(store, [&](Form) { check(false, "unnecessary re-adoption"); }) &&
                   store.read("pet") == expected && store.read("reminder") == reminder,
               "named grey pony migrates automatically");
+        auto oldDog = expected;
+        oldDog["species"] = "dog";
+        expected = oldDog;
+        expected["coat"] = "village";
+        for (const auto *coat : {"husky", "corgi"}) {
+            oldDog["coat"] = coat;
+            check(store.write("pet", oldDog) &&
+              openWith(store, [&](Form) { check(false, "dog should keep its profile"); }) &&
+              store.read("pet") == expected && store.read("reminder") == reminder,
+              "previous dog upgrades without changing its home, name or reminders");
+        }
     }
     {
         QTemporaryDir firstRun;

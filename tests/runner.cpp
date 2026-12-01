@@ -22,7 +22,7 @@ int testFrenzyTurns();
 int testEdgeRun(Yard &yard, bool startOnLeft);
 
 namespace {
-int testVisit(QApplication &app) {
+int testVisit(QApplication &app, const QString &species) {
     Visit host, guest;
     QTcpSocket cancelled;
     QString ticket;
@@ -32,11 +32,11 @@ int testVisit(QApplication &app) {
             QTimer::singleShot(0, &app, [&] { guest.finish(); });
     };
     QObject::connect(&host, &Visit::arrived, &app, [&](bool out, const QString &skin) {
-        onHost = !out && skin == "calf";
+        onHost = !out && skin == species;
         check();
     });
     QObject::connect(&guest, &Visit::arrived, &app, [&](bool out, const QString &skin) {
-        onGuest = out && skin == "calf";
+        onGuest = out && skin == species;
         check();
     });
     QObject::connect(&host, &Visit::ended, &app, [&] { app.exit(onHost && onGuest ? 0 : 4); });
@@ -49,7 +49,7 @@ int testVisit(QApplication &app) {
     });
     QObject::connect(&cancelled, &QTcpSocket::disconnected, &app, [&] {
         QTimer::singleShot(0, &app, [&] {
-            if (!guest.travel(ticket, "calf"))
+            if (!guest.travel(ticket, species))
                 app.exit(6);
         });
     });
@@ -127,6 +127,19 @@ int testPrototype(QApplication &app, Yard &yard, Store &store) {
         };
         const auto originMask = pony.mask();
         const QPoint corner = pony.position() + QPoint(pony.width(), pony.height());
+        for (const QString species : {QStringLiteral("dog"), QStringLiteral("cat")}) {
+            trigger("pet-" + species);
+            const auto &type = petType(species);
+            expect(pony.species() == species && !pony.mask().isEmpty() &&
+                       !QImage(type.assetBase() + "-portrait.png").isNull(), "companion assets and selection");
+            expect(store.read("pet")["coat"] == type.coat, "companion coat persisted");
+            for (const QString action : {"walk", "run", "eat", "alert"}) {
+                pony.play(action);
+                expect(pony.action() == action, "companion animation available");
+            }
+            Yard restored(store, true);
+            expect(restored.pet().valid() && restored.pet().species() == species, "companion restored");
+        }
         trigger("pet-calf");
         expect(pony.species() == "calf" && originMask != pony.mask(), "distinct calf silhouette");
         auto *image = pony.rootObject()->findChild<QObject *>("coatAtlas");
@@ -228,7 +241,11 @@ int main(int argc, char **argv) {
     if (args.contains("--smoke-bubble"))
         return testReminderBubble(app);
     if (args.contains("--smoke-lan"))
-        return testVisit(app);
+        return testVisit(app, "calf");
+    if (args.contains("--smoke-lan-dog"))
+        return testVisit(app, "dog");
+    if (args.contains("--smoke-lan-cat"))
+        return testVisit(app, "cat");
     if (args.contains("--smoke-adoption"))
         return testAdoption();
     if (args.contains("--smoke-lifecycle"))
