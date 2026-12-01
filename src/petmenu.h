@@ -8,7 +8,7 @@ class PetWindow;
 class PetMenu final : public QMenu {
   public:
     explicit PetMenu(QMenu &commands);
-    PetMenu(PetWindow &guest, QAction &endVisit);
+    PetMenu(PetWindow &guest);
     void openAt(QPoint position, const QString &name, const QString &species, int scale);
 
   private:

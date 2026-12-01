@@ -87,11 +87,9 @@ PetMenu::PetMenu(QMenu &commands) : PetMenu() {
     addCommands(*this, commands);
 }
 
-PetMenu::PetMenu(PetWindow &guest, QAction &endVisit) : PetMenu() {
+PetMenu::PetMenu(PetWindow &guest) : PetMenu() {
     setObjectName("guestMenu");
-    const auto food = petType(guest.species()).food;
-    addAction(QStringLiteral("喂%1").arg(food), &guest, [&guest] { guest.play("eat"); });
-    addAction(&endVisit);
+    addAction(QStringLiteral("投喂"), &guest, [&guest] { guest.play("eat"); });
     connect(&guest, &PetWindow::menuRequested, this, [this, &guest](QPoint position) {
         openAt(position, QStringLiteral("来访的宠物"), guest.species(), guest.scalePercent());
     });

@@ -14,7 +14,7 @@ void configureYardApp(QApplication &app) {
     QQuickWindow::setDefaultAlphaBuffer(true);
     app.setOrganizationName("DeskPetYard");
     app.setApplicationName("DeskPetYard");
-    app.setApplicationDisplayName(QStringLiteral("桌角小院"));
+    app.setApplicationDisplayName(QStringLiteral("桌角小宠"));
     app.setApplicationVersion(DESKPET_VERSION);
     app.setQuitOnLastWindowClosed(false);
     app.setWindowIcon(QIcon(":/assets/pony/icon.png"));
@@ -33,14 +33,17 @@ int runYard(QApplication &app, const QString &directory) {
     }
     Store store(directory);
     if (!store.ready()) {
-        QMessageBox::critical(nullptr, QStringLiteral("无法打开小院"), store.error());
+        QMessageBox::critical(nullptr, QStringLiteral("无法启动桌角小宠"), store.error());
         return 3;
     }
-    if (!ensurePetAdopted(store))
+    bool newlyAdopted = false;
+    if (!ensurePetAdopted(store, &newlyAdopted))
         return 0;
     Yard yard(store);
     if (!yard.ready())
         return 4;
+    if (!newlyAdopted)
+        yard.openManagement();
 #if defined(Q_OS_MACOS) || defined(Q_OS_WIN)
     auto observer = observeSession(yard);
 #endif

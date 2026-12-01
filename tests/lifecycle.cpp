@@ -55,9 +55,12 @@ int testLifecycle(QApplication &app) {
     bool quitThroughMenu = false;
     QTimer::singleShot(300, &app, [&] {
         const bool duplicatesExited = copiesExit(temp.path());
+        bool showsHome = false;
+        for (auto *widget : QApplication::topLevelWidgets())
+            showsHome |= widget->objectName() == "management" && widget->isVisible();
         for (auto *widget : QApplication::topLevelWidgets()) {
             if (auto *quit = widget->findChild<QAction *>("quitYard")) {
-                quitThroughMenu = duplicatesExited;
+                quitThroughMenu = duplicatesExited && showsHome;
                 quit->trigger();
                 return;
             }

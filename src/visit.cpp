@@ -36,7 +36,8 @@ Visit::Visit() {
     connect(&m_server, &QTcpServer::newConnection, this, [this] {
         while (m_server.hasPendingConnections()) {
             auto *peer = m_server.nextPendingConnection();
-            if (m_socket || !onLocalLink(peer->peerAddress())) {
+            if (!m_allowed || !m_server.isListening() || m_socket || !onLocalLink(peer->peerAddress()) ||
+                (!m_expectedPeer.isNull() && peer->peerAddress() != m_expectedPeer)) {
                 peer->abort();
                 peer->deleteLater();
                 continue;
@@ -48,27 +49,23 @@ Visit::Visit() {
     });
 }
 
-QList<QHostAddress> Visit::addresses() {
-    QList<QHostAddress> result;
-    for (const auto &iface : QNetworkInterface::allInterfaces()) {
-        if (!iface.flags().testFlag(QNetworkInterface::IsRunning) ||
-            iface.flags().testFlag(QNetworkInterface::IsLoopBack))
-            continue;
-        for (const auto &entry : iface.addressEntries())
-            if (entry.ip().protocol() == QAbstractSocket::IPv4Protocol && !result.contains(entry.ip()))
-                result.append(entry.ip());
-    }
-    return result;
+void Visit::setAllowed(bool allowed) {
+    m_allowed = allowed;
+    if (!allowed)
+        finish();
 }
 
-QString Visit::invite(const QHostAddress &address) {
+QString Visit::invite(const QHostAddress &address, const QHostAddress &expectedPeer) {
+    if (!m_allowed)
+        return {};
     finish();
     if (!m_server.listen(address, 0)) {
         emit failed(m_server.errorString());
         return {};
     }
+    m_expectedPeer = expectedPeer;
     m_key = randomToken();
-    m_ticketTimer.start(120000);
+    m_ticketTimer.start(expectedPeer.isNull() ? 120000 : 8000);
     return QStringLiteral("yard://%1:%2/%3")
         .arg(address.toString())
         .arg(m_server.serverPort())
@@ -76,6 +73,8 @@ QString Visit::invite(const QHostAddress &address) {
 }
 
 bool Visit::travel(const QString &invitation, const QString &species) {
+    if (!m_allowed)
+        return false;
     const QUrl url(invitation.trimmed(), QUrl::StrictMode);
     const QHostAddress target(url.host());
     const QByteArray key = url.path().mid(1).toLatin1();

@@ -108,5 +108,5 @@ jobs:
             fi
           else
             gh release create "$GITHUB_REF_NAME" "$mac" "$win" --verify-tag \
-              --title "桌角小院 $version" --notes-from-tag
+              --title "桌角小宠 $version" --notes-from-tag
           fi

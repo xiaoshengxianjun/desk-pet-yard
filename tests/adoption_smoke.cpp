@@ -1,6 +1,7 @@
 #include "../src/adoption.h"
 #include "../src/yard.h"
 #include <QApplication>
+#include <QCheckBox>
 #include <QLineEdit>
 #include <QSqlQuery>
 #include <QTemporaryDir>
@@ -132,6 +133,18 @@ int testAdoption() {
         check(openWith(store, [&](Form) { check(false, "unnecessary re-adoption"); }) &&
                   store.read("pet") == expected && store.read("reminder") == reminder,
               "named grey pony migrates automatically");
+    }
+    {
+        QTemporaryDir firstRun;
+        Store store(firstRun.path());
+        check(openWith(store, [](Form f) {
+            f.window->findChild<QPushButton *>("page2")->click();
+            f.window->findChild<QCheckBox *>("allowVisits")->click();
+            f.window->findChild<QPushButton *>("page0")->click();
+            f.chestnut->click();
+            f.name->setText(QStringLiteral("栗子"));
+            f.confirm->click();
+        }) && store.read("pet")["visitsAllowed"] == false, "first adoption can opt out before joining LAN");
     }
     return errors ? 1 : 0;
 }

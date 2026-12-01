@@ -1,9 +1,12 @@
 #pragma once
 #include "petwindow.h"
+#include "home.h"
+#include "neighborhood.h"
 #include "petmenu.h"
 #include "store.h"
 #include "visit.h"
 #include <QMenu>
+#include <QHash>
 #include <QSystemTrayIcon>
 #include <QDialog>
 #include <QLabel>
@@ -20,40 +23,48 @@ class Yard final : public QObject {
     enum class PauseSource { Power = 1, Screen = 2, Session = 4 };
     void setSuspended(bool suspended, PauseSource source = PauseSource::Power);
     void feed();
+    void openManagement();
     void checkReminder();
-    void completeReminder(bool snooze);
+    void completeReminder();
     bool due() const { return m_pending; }
 
+  signals:
+    void trayReminderDue(QString text);
+
   private:
+    void checkTrayReminders(const QList<QJsonObject> &tasks, qint64 now);
     Yard(Store &store, const QJsonObject &prefs, bool testing);
     bool suspended() const { return m_pauses.toInt() != 0; }
-    bool canVisit() const;
+    void updateVisits();
+    void applyProfile(const QString &name, const QString &species);
     void buildMenu();
     void openPetMenu(QPoint position);
     void positionGuest();
     void setHidden(bool hidden);
     void setQuiet(bool quiet);
     void showBubble(const QString &message, bool buttons = false);
-    void editReminder();
-    void invite();
-    void travel();
     void savePrefs();
     Store &m_store;
     QString m_name;
     PetWindow m_pet;
     std::unique_ptr<PetWindow> m_guest;
     Visit m_visit;
+    Neighborhood m_neighborhood{m_visit};
+    std::unique_ptr<Home> m_home;
+    bool m_visitsAllowed = true;
+    int m_bubbleSeconds = 60;
+    QHash<QString, qint64> m_trayOccurrences;
+    QString m_pendingId, m_pendingText;
     QMenu m_menu;
     std::unique_ptr<PetMenu> m_popup, m_guestPopup;
     QSystemTrayIcon m_tray;
     QDialog m_bubble;
     QLabel *m_message = nullptr;
-    QPushButton *m_done = nullptr, *m_later = nullptr;
-    QAction *m_feed = nullptr;
-    QAction *m_show = nullptr, *m_tripEnd = nullptr, *m_quietItem = nullptr;
+    QPushButton *m_done = nullptr;
+    QAction *m_show = nullptr, *m_identity = nullptr, *m_quietItem = nullptr;
     QTimer m_clock, m_bubbleTimer;
     bool m_hidden = false, m_quiet = false, m_away = false;
     QFlags<PauseSource> m_pauses;
     bool m_pending = false, m_testing;
-    qint64 m_lastMeal = 0;
+    qint64 m_lastMeal = 0, m_nextAlert = 0;
 };

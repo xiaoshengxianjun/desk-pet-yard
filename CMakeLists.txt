@@ -19,6 +19,7 @@ endif()
 qt_standard_project_setup(REQUIRES 6.8)
 add_library(yard_core OBJECT
     src/application.cpp src/application.h src/adoption.cpp src/adoption.h
+    src/home.cpp src/home.h src/reminders.cpp src/reminders.h src/neighborhood.cpp src/neighborhood.h
     src/frenzyroute.cpp src/frenzyroute.h
     src/petmenu.cpp src/petmenu.h
     src/petwindow.cpp src/petwindow.h src/pettype.cpp src/pettype.h src/store.cpp src/store.h src/yard.cpp src/yard.h src/visit.cpp src/visit.h)
@@ -33,7 +34,8 @@ qt_add_qml_module(DeskPetYard URI DeskPet RESOURCE_PREFIX /qt/qml
     VERSION 1.0 NO_CACHEGEN QML_FILES qml/Pet.qml)
 qt_add_resources(yard_core pony_assets PREFIX "/"
     FILES assets/pony/chestnut.png assets/calf/piebald.png assets/animations.json assets/pony/icon.png
-          assets/pony/chestnut-portrait.png assets/calf/piebald-portrait.png)
+          assets/pony/chestnut-portrait.png assets/calf/piebald-portrait.png
+          assets/ui/chevron-down.png assets/ui/chevron-left.png assets/ui/chevron-right.png)
 target_compile_definitions(yard_core PRIVATE DESKPET_VERSION="${PROJECT_VERSION}")
 target_link_libraries(yard_core PUBLIC Qt6::Quick Qt6::Widgets Qt6::Sql Qt6::Network)
 if(MSVC)
@@ -42,7 +44,7 @@ endif()
 set_target_properties(DeskPetYard PROPERTIES
     MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/packaging/macos/Info.plist.in"
     MACOSX_BUNDLE_GUI_IDENTIFIER "app.deskpetyard.desktop"
-    MACOSX_BUNDLE_BUNDLE_NAME "桌角小院"
+    MACOSX_BUNDLE_BUNDLE_NAME "桌角小宠"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
     MACOSX_BUNDLE_BUNDLE_VERSION 4)
 if(APPLE)
@@ -84,12 +86,16 @@ if(NOT CMAKE_CROSSCOMPILING)
 endif()
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(DeskPetYardTests tests/runner.cpp tests/adoption_smoke.cpp tests/lifecycle.cpp tests/frenzy.cpp tests/frenzy_turns.cpp tests/edge_run.cpp)
+    add_executable(DeskPetYardTests tests/runner.cpp tests/management.cpp tests/adoption_smoke.cpp tests/lifecycle.cpp tests/frenzy.cpp tests/frenzy_turns.cpp tests/edge_run.cpp)
     target_link_libraries(DeskPetYardTests PRIVATE yard_core)
     qt_add_resources(DeskPetYardTests test_qml PREFIX "/qt/qml/DeskPet" FILES qml/Pet.qml)
     if(NOT CMAKE_CROSSCOMPILING)
         add_test(NAME prototype-smoke COMMAND DeskPetYardTests --smoke-test)
         add_test(NAME loopback-visit COMMAND DeskPetYardTests --smoke-lan)
+        add_test(NAME reminder-bubble COMMAND DeskPetYardTests --smoke-bubble)
+        set_tests_properties(reminder-bubble PROPERTIES TIMEOUT 75 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
+        add_test(NAME yard-management COMMAND DeskPetYardTests --smoke-management)
+        add_test(NAME automatic-neighborhood COMMAND DeskPetYardTests --smoke-neighborhood)
         add_test(NAME first-adoption COMMAND DeskPetYardTests --smoke-adoption)
         add_test(NAME process-lifecycle COMMAND DeskPetYardTests --smoke-lifecycle)
         add_test(NAME idle-frames COMMAND DeskPetYardTests --smoke-idle)
@@ -98,7 +104,7 @@ if(BUILD_TESTING)
         add_test(NAME frenzy-dragged-home COMMAND DeskPetYardTests --smoke-frenzy-left)
         add_test(NAME edge-run-from-right COMMAND DeskPetYardTests --smoke-edge-run)
         add_test(NAME edge-run-from-left COMMAND DeskPetYardTests --smoke-edge-run-left)
-        set_tests_properties(prototype-smoke loopback-visit first-adoption process-lifecycle idle-frames pet-menu-frenzy frenzy-turn-spacing frenzy-dragged-home edge-run-from-right edge-run-from-left
+        set_tests_properties(prototype-smoke yard-management automatic-neighborhood loopback-visit first-adoption process-lifecycle idle-frames pet-menu-frenzy frenzy-turn-spacing frenzy-dragged-home edge-run-from-right edge-run-from-left
             PROPERTIES TIMEOUT 25 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
         set_tests_properties(pet-menu-frenzy frenzy-dragged-home edge-run-from-right edge-run-from-left PROPERTIES TIMEOUT 75)
     endif()

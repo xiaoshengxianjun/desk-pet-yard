@@ -1,5 +1,7 @@
 #include "application.h"
 #include "yard.h"
+#include "reminders.h"
+#include <QLineEdit>
 
 #include <QApplication>
 #include <QDateTimeEdit>
@@ -11,6 +13,9 @@
 #include <QTimer>
 
 int testAdoption();
+int testReminderBubble(QApplication &app);
+int testManagement(Yard &yard, Store &store);
+int testNeighborhood(QApplication &app);
 int testLifecycle(QApplication &app);
 int testFrenzy(Yard &yard, Store &store, bool dragHome);
 int testFrenzyTurns();
@@ -74,19 +79,18 @@ int testPrototype(QApplication &app, Yard &yard, Store &store) {
         {
             PetWindow guest("calf", defaultPetScale, true);
             guest.showPet();
-            QAction endVisit;
-            PetMenu menu(guest, endVisit);
+            PetMenu menu(guest);
             guest.menuRequested(guest.position());
             auto *detail = menu.findChild<QLabel *>("petDetail");
             expect(menu.isVisible() && detail && detail->text().contains(QStringLiteral("小牛")),
                    "visitor popup shows the guest");
             const auto commands = menu.actions();
-            if (commands.size() == 3 && commands[1]->text() == QStringLiteral("喂三叶草")) {
+            if (commands.size() == 2 && commands[1]->text() == QStringLiteral("投喂")) {
                 commands[1]->trigger();
-                expect(commands[2] == &endVisit && guest.action() == "eat" && pony.action() != "eat",
+                expect(guest.action() == "eat" && pony.action() != "eat",
                        "visitor feed acts on guest only");
             } else {
-                expect(false, "visitor feed and end-visit commands");
+                expect(false, "visitor feed only");
             }
         }
         const auto raster = pony.grabWindow().convertToFormat(QImage::Format_ARGB32);
@@ -170,6 +174,7 @@ int testPrototype(QApplication &app, Yard &yard, Store &store) {
             auto future = QDateTime::currentDateTime().addDays(1);
             future.setTime(QTime(10, 0, 57));
             when->setDateTime(future);
+            dialog->findChild<QLineEdit *>()->setText("Meeting");
             for (auto *button : buttons->buttons()) {
                 if (buttons->buttonRole(button) == QDialogButtonBox::AcceptRole) {
                     button->click();
@@ -179,16 +184,12 @@ int testPrototype(QApplication &app, Yard &yard, Store &store) {
             dialog->reject();
         });
         trigger("editReminder");
-        const auto savedTime = QDateTime::fromSecsSinceEpoch(store.read("reminder")["next"].toInteger());
+        const auto savedTime = QDateTime::fromSecsSinceEpoch(Reminders::list(store).value(0)["next"].toInteger());
         expect(savedTime.time() == QTime(10, 0), "first reminder matches the displayed minute");
         store.write("reminder", {{"text", "check"}, {"next", QDateTime::currentSecsSinceEpoch() - 1}});
         yard.checkReminder();
         expect(yard.due(), "missed reminder restored");
-        yard.completeReminder(true);
-        expect(!yard.due() &&
-                   store.read("reminder")["next"].toInteger() > QDateTime::currentSecsSinceEpoch() + 595,
-               "snooze persisted");
-        yard.completeReminder(false);
+        yard.completeReminder();
         expect(store.read("reminder").isEmpty(), "completion");
         pony.play("walk");
         const int first = pony.tile();
@@ -222,6 +223,10 @@ int main(int argc, char **argv) {
     const auto args = app.arguments();
     if (args.contains("--smoke-frenzy-turns"))
         return testFrenzyTurns();
+    if (args.contains("--smoke-neighborhood"))
+        return testNeighborhood(app);
+    if (args.contains("--smoke-bubble"))
+        return testReminderBubble(app);
     if (args.contains("--smoke-lan"))
         return testVisit(app);
     if (args.contains("--smoke-adoption"))
@@ -246,7 +251,7 @@ int main(int argc, char **argv) {
     const bool frenzy = args.contains("--smoke-frenzy") || dragHome;
     const bool leftEdgeRun = args.contains("--smoke-edge-run-left");
     const bool edgeRun = leftEdgeRun || args.contains("--smoke-edge-run");
-    if (!sampleIdle && !frenzy && !edgeRun && !args.contains("--smoke-test"))
+    if (!sampleIdle && !frenzy && !edgeRun && !args.contains("--smoke-test") && !args.contains("--smoke-management"))
         return 64;
     QTemporaryDir temp;
     if (!temp.isValid())
@@ -259,6 +264,8 @@ int main(int argc, char **argv) {
     Yard yard(store, true);
     if (!yard.ready())
         return 4;
+    if (args.contains("--smoke-management"))
+        return testManagement(yard, store);
     if (frenzy)
         return testFrenzy(yard, store, dragHome);
     if (edgeRun)

@@ -36,8 +36,8 @@ std::unique_ptr<QObject> observeSession(Yard &yard) {
     return observer;
 }
 
-// LSUIElement keeps both the adoption window and the pet out of the Dock.
-void focusAdoptionWindow() {
+// LSUIElement keeps both the home window and the pet out of the Dock.
+void focusYardWindow() {
     if (@available(macOS 14.0, *))
         [NSApp activate];
     else

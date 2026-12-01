@@ -67,7 +67,7 @@ PetWindow::Atlas PetWindow::loadAtlas(const QString &assetBase, QSize target) {
 }
 
 PetWindow::PetWindow(const QString &species, int scale, bool visitor) : m_visitor(visitor) {
-    setTitle(visitor ? QStringLiteral("来访的宠物") : QStringLiteral("桌角小院"));
+    setTitle(visitor ? QStringLiteral("来访的宠物") : QStringLiteral("桌角小宠"));
     setFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus |
              Qt::NoDropShadowWindowHint);
     QSurfaceFormat surface = format();
