@@ -10,6 +10,10 @@
 #include <QVBoxLayout>
 #include <algorithm>
 
+#ifdef Q_OS_MACOS
+void configurePetPanel(QWindow *window);
+#endif
+
 namespace {
 qint64 nowSeconds() { return QDateTime::currentSecsSinceEpoch(); }
 } // namespace
@@ -30,6 +34,9 @@ Yard::Yard(Store &store, const QJsonObject &prefs, bool testing)
     m_pet.setQuiet(m_quiet);
     m_bubble.setWindowTitle(QStringLiteral("桌角小宠 · 提醒"));
     m_bubble.setAttribute(Qt::WA_ShowWithoutActivating);
+#ifdef Q_OS_MACOS
+    m_bubble.setAttribute(Qt::WA_MacAlwaysShowToolWindow);
+#endif
     m_bubble.setAttribute(Qt::WA_TranslucentBackground);
     m_bubble.setObjectName("petBubble");
     m_bubble.setStyleSheet(QStringLiteral(R"(
@@ -359,6 +366,11 @@ void Yard::showBubble(const QString &message, bool buttons) {
                              std::max(a.top(), a.bottom() - m_bubble.height() + 1));
     m_bubble.move(x, y);
     m_bubble.show();
+#ifdef Q_OS_MACOS
+    // Keep the notification on the same Spaces as its pet while another app is active.
+    if (QGuiApplication::platformName() == "cocoa")
+        configurePetPanel(m_bubble.windowHandle());
+#endif
     if (!alreadyShowing)
         m_bubbleTimer.start(buttons ? m_bubbleSeconds * 1000 : 4200);
 }

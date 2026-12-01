@@ -262,7 +262,7 @@ class ReminderTimeField final : public QDateTimeEdit {
     QVariantAnimation turn;
 };
 
-void styleCalendar(ReminderTimeField &field) {
+QTimer *styleCalendar(ReminderTimeField &field) {
     field.setCalendarPopup(true);
     field.setStyleSheet(QStringLiteral(R"(
         QDateTimeEdit { background: #fffefa; color: #263a2e; border: 1px solid #adb8a9;
@@ -313,6 +313,7 @@ void styleCalendar(ReminderTimeField &field) {
             color: #2f4435; selection-background-color: #365f46; selection-color: white; border: 0; }
         QCalendarWidget QMenu, QCalendarWidget QSpinBox { background: #fffefa; color: #294532; }
     )"));
+    return dayBoundary;
 }
 }
 
@@ -337,7 +338,7 @@ bool Reminders::edit(QWidget *parent, Store &store, const QJsonObject &existing)
         next = QDateTime::currentDateTime().addSecs(300);
     ReminderTimeField when(next, &dialog);
     when.setDisplayFormat("yyyy-MM-dd HH:mm");
-    styleCalendar(when);
+    auto *dayBoundary = styleCalendar(when);
     const int saved = existing["repeat"].toInt();
     QCheckBox repeating(QStringLiteral("重复提醒"), &dialog);
     const int optionHeight = std::max(28, repeating.sizeHint().height());
@@ -385,11 +386,27 @@ bool Reminders::edit(QWidget *parent, Store &store, const QJsonObject &existing)
     });
     QLabel hint(&dialog);
     hint.setObjectName("taskHint");
-    auto updateHint = [&] {
-        hint.setText(!repeating.isChecked() ? QStringLiteral("这条提醒只触发一次。")
-                     : choices.checkedId() == 2 ? QStringLiteral("工作日为周一至周五。")
-                     : QStringLiteral("从下次提醒时间开始，按所选频率重复。"));
+    auto repeatMode = [&] { return repeating.isChecked() ? choices.checkedId() : 0; };
+    auto firstOccurrence = [&] {
+        auto first = when.dateTime();
+        first.setTime(QTime(first.time().hour(), first.time().minute()));
+        if (repeatMode() == 2)
+            while (first.date().dayOfWeek() > 5)
+                first = first.addDays(1);
+        return first;
     };
+    auto updateHint = [&] {
+        const int mode = repeatMode();
+        const auto first = firstOccurrence();
+        const auto days = QDate::currentDate().daysTo(first.date());
+        const auto day = days == 0 ? QStringLiteral("今天") : days == 1 ? QStringLiteral("明天")
+                       : QStringLiteral("%1 天后").arg(days);
+        hint.setText(QStringLiteral("%1（%2）%3 提醒，%4。")
+                         .arg(first.date().toString("yyyy-MM-dd"), day, first.time().toString("HH:mm"),
+                              mode ? repeatLabel(mode) + QStringLiteral("重复") : repeatLabel(mode)));
+    };
+    QObject::connect(dayBoundary, &QTimer::timeout, &dialog, updateHint);
+    QObject::connect(&when, &QDateTimeEdit::dateTimeChanged, &dialog, updateHint);
     QObject::connect(&repeating, &QCheckBox::toggled, &dialog, updateHint);
     QObject::connect(&choices, &QButtonGroup::idClicked, &dialog, updateHint);
     updateHint();
@@ -421,16 +438,12 @@ bool Reminders::edit(QWidget *parent, Store &store, const QJsonObject &existing)
     buttons.addButton(QStringLiteral("取消"), QDialogButtonBox::RejectRole);
     QObject::connect(&buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
     QObject::connect(save, &QPushButton::clicked, &dialog, [&] {
-        auto date = when.dateTime();
-        date.setTime(QTime(date.time().hour(), date.time().minute()));
+        const auto date = firstOccurrence();
         if (text.text().trimmed().isEmpty() || date <= QDateTime::currentDateTime()) {
             hint.setText(QStringLiteral("请输入提醒内容，并选择未来时间。"));
             return;
         }
-        const int mode = repeating.isChecked() ? choices.checkedId() : 0;
-        if (mode == 2)
-            while (date.date().dayOfWeek() > 5)
-                date = date.addDays(1);
+        const int mode = repeatMode();
         if (replace(store, existing["id"].toString(), {{"text", text.text().trimmed()},
                      {"next", date.toSecsSinceEpoch()}, {"repeat", mode}, {"bubbleSeconds", duration.currentData().toInt()},
                      {"time", date.time().toString("HH:mm")}}))

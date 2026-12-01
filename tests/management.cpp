@@ -89,6 +89,25 @@ int testManagement(Yard &yard, Store &store) {
             if (qEnvironmentVariableIsSet("DESKPET_EDITOR_CAPTURE"))
                 dialog->grab().save(qEnvironmentVariable("DESKPET_EDITOR_CAPTURE"));
             auto *field = dialog->findChild<QDateTimeEdit *>();
+            const auto originalTime = field->dateTime();
+            const auto today = QDate::currentDate();
+            const auto saturday = today.addDays(7 + (6 - today.dayOfWeek() + 7) % 7);
+            field->setDate(saturday);
+            auto *hint = dialog->findChild<QLabel *>("taskHint");
+            auto checkHint = [&](const QDate &date) {
+                if (!hint->text().contains(date.toString("yyyy-MM-dd")) ||
+                    !hint->text().contains(QStringLiteral("%1 天后").arg(today.daysTo(date))))
+                    qFatal("Reminder preview must show the effective occurrence");
+            };
+            checkHint(saturday);
+            for (auto *radio : dialog->findChildren<QRadioButton *>())
+                if (radio->text() == QStringLiteral("工作日"))
+                    radio->click();
+            checkHint(saturday.addDays(2));
+            for (auto *radio : dialog->findChildren<QRadioButton *>())
+                if (radio->text() == QStringLiteral("每小时"))
+                    radio->click();
+            field->setDateTime(originalTime);
             const QRect icon(field->width() - 28, field->height() / 2 - 6, 16, 12);
             const auto closedArrow = field->grab(icon).toImage();
             auto settleArrow = [] {
@@ -284,10 +303,23 @@ int testReminderBubble(QApplication &app) {
             app.exit(5);
             return;
         }
+        const auto due = QDateTime::currentSecsSinceEpoch() + 3;
+        Reminders::replace(store, {}, {{"text", "scheduled after startup"}, {"next", due}});
         confirm->click();
         const auto tasks = Reminders::list(store);
-        app.exit(!bubble->isVisible() && !yard.due() && tasks.size() == 1 &&
-                 tasks.first()["next"].toInteger() > now ? 0 : 6);
+        if (bubble->isVisible() || yard.due() || tasks.size() != 2 ||
+            tasks.first()["next"].toInteger() != due) {
+            app.exit(6);
+            return;
+        }
+        QTimer::singleShot(5500, Qt::PreciseTimer, &app, [&] {
+            if (!bubble->isVisible() || !yard.due() || !confirm->isVisible()) {
+                app.exit(8);
+                return;
+            }
+            confirm->click();
+            app.exit(Reminders::list(store).size() == 1 && !bubble->isVisible() ? 0 : 9);
+        });
     });
     return app.exec();
 }
