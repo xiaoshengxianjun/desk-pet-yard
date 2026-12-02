@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <cmath>
+#include <QScreen>
 #include <QTemporaryDir>
 #include <QComboBox>
 #include <QAbstractItemView>
@@ -16,6 +19,31 @@
 #include <QToolButton>
 #include <QRadioButton>
 #include <QTreeWidget>
+
+namespace {
+void checkRoundedPopup(QWidget *popup) {
+    if (!popup->windowFlags().testFlag(Qt::NoDropShadowWindowHint))
+        qFatal("Reminder popups must disable the native window shadow");
+    const auto image = popup->grab().toImage();
+    for (bool right : {false, true}) {
+        for (bool bottom : {false, true}) {
+            auto sample = [&](qreal x, qreal y) {
+                const int dx = qFloor(x * image.devicePixelRatio());
+                const int dy = qFloor(y * image.devicePixelRatio());
+                return image.pixelColor(right ? image.width() - 1 - dx : dx,
+                                        bottom ? image.height() - 1 - dy : dy);
+            };
+            if (sample(0, 0).alpha() > 64 || sample(7, 7).alpha() < 240)
+                qFatal("Expected a transparent exterior and an opaque popup interior");
+            for (qreal angle : {0.2, 0.5, 0.8, 1.1, 1.4}) {
+                const auto color = sample(6 - 5.5 * std::cos(angle), 6 - 5.5 * std::sin(angle));
+                if (color.alpha() < 75 || color.red() > 219)
+                    qFatal("Popup border missing along its corner arc");
+            }
+        }
+    }
+}
+}
 
 int testManagement(Yard &yard, Store &store) {
     int errors = 0;
@@ -36,6 +64,30 @@ int testManagement(Yard &yard, Store &store) {
     if (!home)
         return 1;
     auto button = [&](const char *id) { return home->findChild<QPushButton *>(id); };
+    auto *profile = button("page0");
+    auto hasOrangeBorder = [](QPushButton *button) {
+        const auto image = button->grab().toImage();
+        for (int y = 0; y < image.height(); ++y)
+            for (int x = 0; x < image.width(); ++x) {
+                const auto color = image.pixelColor(x, y);
+                if (color.red() > color.green() + 28 && color.green() > color.blue() + 25)
+                    return true;
+            }
+        return false;
+    };
+    profile->setFocus(Qt::TabFocusReason);
+    auto *tasksPage = button("page1");
+    for (auto *target : {tasksPage, tasksPage, profile}) {
+        const auto center = target->rect().center();
+        QMouseEvent down(QEvent::MouseButtonPress, center, target->mapToGlobal(center),
+                         Qt::LeftButton, Qt::LeftButton, Qt::NoModifier);
+        QMouseEvent up(QEvent::MouseButtonRelease, center, target->mapToGlobal(center),
+                       Qt::LeftButton, Qt::NoButton, Qt::NoModifier);
+        QApplication::sendEvent(target, &down);
+        check(target->isDown() && !hasOrangeBorder(target), "no orange outline while the mouse is held");
+        QApplication::sendEvent(target, &up);
+        check(target->isChecked() && !hasOrangeBorder(target), "released navigation item stays selected without orange");
+    }
     auto *name = home->findChild<QLineEdit *>("petName");
     auto *allow = home->findChild<QCheckBox *>("allowVisits");
     auto *tree = home->findChild<QTreeWidget *>("taskList");
@@ -74,9 +126,13 @@ int testManagement(Yard &yard, Store &store) {
             dialog->resize(dialog->width() + 24, dialog->height());
             duration->showPopup();
             auto *listPopup = duration->view()->window();
-            if (!listPopup->isVisible() || listPopup->width() != duration->width() ||
-                listPopup->x() != duration->mapToGlobal(QPoint()).x())
-                qFatal("Duration list should line up with both field edges");
+            const auto available = duration->screen()->availableGeometry();
+            const int width = std::min(duration->width(), available.width());
+            const int fieldX = duration->mapToGlobal(QPoint()).x();
+            const int left = std::clamp(fieldX, available.left(), available.right() + 1 - width);
+            if (!listPopup->isVisible() || listPopup->width() != width || listPopup->x() != left)
+                qFatal("Duration list must align with the field and fit on screen");
+            checkRoundedPopup(listPopup);
             if (qEnvironmentVariableIsSet("DESKPET_DURATION_CAPTURE"))
                 listPopup->grab().save(qEnvironmentVariable("DESKPET_DURATION_CAPTURE"));
             duration->hidePopup();
@@ -127,6 +183,7 @@ int testManagement(Yard &yard, Store &store) {
                 qFatal("The inset date arrow must open the calendar");
             if (calendar->window()->width() != field->width())
                 qFatal("Calendar popup width %d differs from field width %d", calendar->window()->width(), field->width());
+            checkRoundedPopup(calendar->window());
             auto *view = calendar->findChild<QTableView *>();
             if (field->minimumDate() != QDate::currentDate() || calendar->minimumDate() != field->minimumDate())
                 qFatal("Reminder dates must start today");
@@ -144,7 +201,7 @@ int testManagement(Yard &yard, Store &store) {
             if (before == view->viewport()->grab().toImage() && view->currentIndex() != view->model()->index(2, 3))
                 qFatal("Hovering a date must highlight it");
             if (qEnvironmentVariableIsSet("DESKPET_CALENDAR_CAPTURE"))
-                calendar->grab().save(qEnvironmentVariable("DESKPET_CALENDAR_CAPTURE"));
+                calendar->window()->grab().save(qEnvironmentVariable("DESKPET_CALENDAR_CAPTURE"));
             QKeyEvent escape(QEvent::KeyPress, Qt::Key_Escape, Qt::NoModifier);
             QApplication::sendEvent(calendar->window(), &escape);
             settleArrow();

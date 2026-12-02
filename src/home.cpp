@@ -44,6 +44,25 @@ QVBoxLayout *pageLayout(QWidget *page, const QString &title, const QString &capt
     return layout;
 }
 
+class NavigationButton final : public QPushButton {
+  public:
+    explicit NavigationButton(const QString &text) : QPushButton(text) {
+        setProperty("nav", true);
+        setAutoDefault(false);
+        setFocusPolicy(Qt::StrongFocus);
+        setAttribute(Qt::WA_MacShowFocusRect, false);
+    }
+  protected:
+    void paintEvent(QPaintEvent *event) override {
+        QPushButton::paintEvent(event);
+        if (hasFocus() && !isDown() && window()->testAttribute(Qt::WA_KeyboardFocusChange)) {
+            QPainter painter(this);
+            painter.setPen(isChecked() ? QColor("#365f46") : QColor("#c2d3c4"));
+            painter.drawLine(13, height() - 5, width() - 14, height() - 5);
+        }
+    }
+};
+
 class Switch final : public QCheckBox {
   public:
     Switch() {
@@ -99,7 +118,7 @@ Home::Home(Store &store, bool adopting)
                                   padding: 9px 12px; border: 1px solid transparent; }
         QPushButton[nav="true"]:hover { background: #345440; }
         QPushButton[nav="true"]:checked { background: #e3efdc; color: #213d2d; font-weight: bold; }
-        QPushButton[nav="true"]:focus { border-color: #e7b476; }
+        QPushButton[nav="true"]:focus, QPushButton[nav="true"]:pressed { border: 1px solid transparent; outline: none; }
         QPushButton[nav="true"]:disabled { color: #a7baab; }
         QToolButton[petCard="true"] { background: #fffcf5; color: #493a2a; border: 2px solid #dddccc;
                       border-radius: 10px; font-weight: bold; padding: 5px; }
@@ -141,13 +160,10 @@ Home::Home(Store &store, bool adopting)
     auto *navigation = new QButtonGroup(this);
     const QStringList titles{QStringLiteral("我的宠物"), QStringLiteral("定时提醒"), QStringLiteral("串门设置")};
     for (int i = 0; i < titles.size(); ++i) {
-        auto *button = new QPushButton(titles[i]);
+        auto *button = new NavigationButton(titles[i]);
         button->setObjectName(QStringLiteral("page%1").arg(i));
-        button->setProperty("nav", true);
-        button->setAutoDefault(false);
         button->setCheckable(true);
         button->setChecked(i == 0);
-        button->setFocusPolicy(Qt::StrongFocus);
         if (adopting && i == 1) {
             button->setEnabled(false);
             button->setToolTip(QStringLiteral("领养宠物后即可设置提醒"));
@@ -162,9 +178,7 @@ Home::Home(Store &store, bool adopting)
     });
     nav->addStretch();
     if (!adopting) {
-        auto *quit = new QPushButton(QStringLiteral("退出桌角小宠"));
-        quit->setProperty("nav", true);
-        quit->setAutoDefault(false);
+        auto *quit = new NavigationButton(QStringLiteral("退出桌角小宠"));
         connect(quit, &QPushButton::clicked, qApp, &QCoreApplication::quit);
         nav->addWidget(quit);
     }

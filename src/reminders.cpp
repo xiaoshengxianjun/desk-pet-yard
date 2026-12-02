@@ -9,6 +9,7 @@
 #include <QMouseEvent>
 #include <QTextCharFormat>
 #include <QPainter>
+#include <QGraphicsEffect>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QListView>
@@ -99,6 +100,34 @@ QString Reminders::repeatLabel(int repeat) {
 }
 
 namespace {
+// Round the composited popup once, including the calendar header and viewport.
+class PopupSurface final : public QGraphicsEffect {
+  protected:
+    void draw(QPainter *painter) override {
+        QPoint origin;
+        const auto pixels = sourcePixmap(Qt::LogicalCoordinates, &origin, NoPad);
+        const QRectF bounds(QPointF(0, 0), pixels.deviceIndependentSize());
+        painter->save();
+        painter->translate(origin);
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QBrush(pixels));
+        painter->drawRoundedRect(bounds, 6, 6);
+        painter->setBrush(Qt::NoBrush);
+        painter->setPen(QColor("#adb8a9"));
+        painter->drawRoundedRect(bounds.adjusted(.5, .5, -.5, -.5), 5.5, 5.5);
+        painter->restore();
+    }
+};
+
+void stylePopup(QWidget *window) {
+    window->setWindowFlags(window->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
+    window->setAttribute(Qt::WA_TranslucentBackground);
+    if (auto *frame = qobject_cast<QFrame *>(window))
+        frame->setFrameShape(QFrame::NoFrame);
+    window->setGraphicsEffect(new PopupSurface);
+}
+
 class DurationCombo final : public QComboBox {
   public:
     explicit DurationCombo(QWidget *parent) : QComboBox(parent) {
@@ -110,9 +139,10 @@ class DurationCombo final : public QComboBox {
         list->setMouseTracking(true);
         list->setStyle(popupStyle);
         setView(list);
+        stylePopup(list->window());
         list->setStyleSheet(QStringLiteral(R"(
-            QListView { background: #fffefa; color: #294532; border: 1px solid #abbda8;
-                        border-radius: 6px; padding: 4px; outline: 0; }
+            QListView { background: #fffefa; color: #294532; border: none;
+                        padding: 4px; outline: 0; }
             QListView::item { padding: 6px 10px; border-radius: 4px; }
             QListView::item:hover { background: #e7efe3; color: #294532; }
             QListView::item:selected { background: #d3e3ce; color: #213d2a; }
@@ -224,6 +254,7 @@ class ReminderTimeField final : public QDateTimeEdit {
     }
 
     void watchCalendar() {
+        stylePopup(calendarWidget()->window());
         calendarWidget()->window()->installEventFilter(this);
     }
 
