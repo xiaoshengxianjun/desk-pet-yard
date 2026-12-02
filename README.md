@@ -85,6 +85,6 @@ dist\native\bin\DeskPetYard.exe
 
 ## 项目文档
 
-- [业务功能与版本范围](docs/product.md)
+- [宠物、提醒与串门的业务规则](docs/product.md)
 - [技术选型、结构与验收](docs/architecture.md)
 - [宠物美术资产与尺寸](docs/art.md)
