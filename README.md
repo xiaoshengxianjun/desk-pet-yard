@@ -1,14 +1,14 @@
 # 桌角小宠
 
-在桌面右下角养一只栗棕小马、花斑小牛、中华田园犬或橘纹小猫。它会在桌边散步，跑累了回到你安置它的地方，也能在该喝水、休息的时候弹出提醒。日常陪伴和定时提醒都可以离线使用。
+在桌面右下角养一只栗棕小马、花斑小牛、中华田园犬、橘纹小猫、青玉小龙或玉米小蛇。它会在桌边散步，跑累了回到你安置它的地方，也能在该喝水、休息的时候弹出提醒。日常陪伴和定时提醒都可以离线使用。
 
-**下载 0.1.2**　[Windows x64](https://github.com/xiaoshengxianjun/desk-pet-yard/releases/download/v0.1.2/DeskPetYard-0.1.2-Windows-x64.zip) · [macOS](https://github.com/xiaoshengxianjun/desk-pet-yard/releases/download/v0.1.2/DeskPetYard-0.1.2-macOS.zip) · [发布说明](https://github.com/xiaoshengxianjun/desk-pet-yard/releases/tag/v0.1.2)
+**下载 0.1.3**　[Windows x64](https://github.com/xiaoshengxianjun/desk-pet-yard/releases/download/v0.1.3/DeskPetYard-0.1.3-Windows-x64.zip) · [macOS](https://github.com/xiaoshengxianjun/desk-pet-yard/releases/download/v0.1.3/DeskPetYard-0.1.3-macOS.zip) · [发布说明](https://github.com/xiaoshengxianjun/desk-pet-yard/releases/tag/v0.1.3)
 
 ![中华田园犬与橘纹小猫散步、奔跑和进食的动作预览](docs/companions-preview.webp)
 
 [查看小马和小牛的动作](docs/pets-preview.webp)
 
-当前源码还可领养青玉小龙和玉米小蛇。小龙吃朱果，小蛇吃鸟蛋。两者均支持桌面互动、定时提醒和局域网串门。[查看小龙和小蛇的动作](docs/reptiles-preview.webp)
+[查看小龙和小蛇的动作](docs/reptiles-preview.webp)
 
 ## 第一次领养
 
@@ -22,7 +22,7 @@
 
 | 想做什么 | 怎么操作 |
 | --- | --- |
-| 投喂 | 单击宠物，或在右键菜单中选「投喂」。小马吃胡萝卜，小牛吃三叶草，小狗吃狗饼干，小猫吃小鱼干。 |
+| 投喂 | 单击宠物，或在右键菜单中选「投喂」。小马吃胡萝卜，小牛吃三叶草，小狗吃狗饼干，小猫吃小鱼干，小龙吃朱果，小蛇吃鸟蛋。 |
 | 搬家 | 把宠物拖到喜欢的位置，它会记住新住处。要搬回默认位置，选「桌面位置 → 回到右下角」。 |
 | 散步或奔跑 | 右键选「散散步」或「跑一跑」。跑一跑会沿水平方向跑到较远的屏幕边缘，再原路折返。 |
 | 发疯 10 秒 | 宠物会以两倍跑速随机转向，10 秒后从停下的位置走回住处。 |
