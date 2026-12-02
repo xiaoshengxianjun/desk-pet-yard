@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DeskPetYard VERSION 0.1.1 LANGUAGES CXX)
+project(DeskPetYard VERSION 0.1.2 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Widgets Sql Network)
@@ -48,7 +48,7 @@ set_target_properties(DeskPetYard PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "app.deskpetyard.desktop"
     MACOSX_BUNDLE_BUNDLE_NAME "桌角小宠"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-    MACOSX_BUNDLE_BUNDLE_VERSION 4)
+    MACOSX_BUNDLE_BUNDLE_VERSION 5)
 if(APPLE)
     enable_language(OBJCXX)
     target_sources(yard_core PRIVATE src/panel_mac.mm)
