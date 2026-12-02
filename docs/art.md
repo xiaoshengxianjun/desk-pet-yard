@@ -6,8 +6,10 @@
 | 花斑小牛 | `tools/bake_calf.py` | 黑白花斑、短角、宽耳、粉鼻与分趾蹄。待机甩尾动耳，走跑、低头吃三叶草、抬头提醒。 |
 | 中华田园犬 | `tools/bake_companion.py dog` | 黄褐短毛、深色口鼻、棕眼和上卷的长尾；奔跑时伸舌，投喂狗饼干。 |
 | 橘纹小猫 | `tools/bake_companion.py cat` | 额纹、胡须、绿眼与翘尾；待机眨眼摆尾，投喂小鱼干。 |
+| 青玉小龙 | `tools/bake_reptiles.py dragon` | 金色分叉龙角、长须和背鳍，蜿蜒腾跃，投喂朱果。 |
+| 玉米小蛇 | `tools/bake_reptiles.py snake` | 橙红鞍斑、浅色腹鳞，贴地游动、吐信，投喂鸟蛋。 |
 
-四个模型按各自的关节和步态离线渲染。共用摄影棚和图集工具 `tools/pet_art.py`。`assets/animations.json` 约定每帧 288 × 256 像素、8 列、五组共 52 个有效帧。每个物种独立输出透明图集与领养肖像。
+六个模型按各自的关节和步态离线渲染。共用摄影棚和图集工具 `tools/pet_art.py`。`assets/animations.json` 约定每帧 288 × 256 像素、8 列、五组共 52 个有效帧。每个物种独立输出透明图集与领养肖像。
 
 桌面默认逻辑窗口为 135 × 120。调整尺寸时，Qt 按物种、帧和显示尺寸更新点击轮廓。领养卡片使用独立肖像，跟桌面尺寸分别显示。
 
@@ -20,6 +22,8 @@ python tools/bake_pony.py
 python tools/bake_calf.py
 python tools/bake_companion.py dog
 python tools/bake_companion.py cat
+python tools/bake_reptiles.py dragon
+python tools/bake_reptiles.py snake
 ```
 
 追加 `--sample` 可只渲染一个姿态，通过 `PET_PREVIEW` 设置输出路径。小马脚本同时生成应用图标。

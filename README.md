@@ -8,6 +8,8 @@
 
 [查看小马和小牛的动作](docs/pets-preview.webp)
 
+当前源码还可领养青玉小龙和玉米小蛇。小龙吃朱果，小蛇吃鸟蛋。两者均支持桌面互动、定时提醒和局域网串门。[查看小龙和小蛇的动作](docs/reptiles-preview.webp)
+
 ## 第一次领养
 
 1. 完整解压下载的 ZIP。Windows 打开解压目录里的 `bin/DeskPetYard.exe`，macOS 打开 `DeskPetYard.app`。

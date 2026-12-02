@@ -341,6 +341,11 @@ bool Reminders::edit(QWidget *parent, Store &store, const QJsonObject &existing)
     auto *dayBoundary = styleCalendar(when);
     const int saved = existing["repeat"].toInt();
     QCheckBox repeating(QStringLiteral("重复提醒"), &dialog);
+    // Use one style for indicator and label geometry; Cocoa tool indicators
+    // otherwise retain their native vertical inset inside the taller form rows.
+    auto *optionStyle = QStyleFactory::create("Fusion");
+    optionStyle->setParent(&dialog);
+    repeating.setStyle(optionStyle);
     const int optionHeight = std::max(28, repeating.sizeHint().height());
     repeating.setAttribute(Qt::WA_LayoutUsesWidgetRect);
     repeating.setFixedHeight(optionHeight);
@@ -353,6 +358,7 @@ bool Reminders::edit(QWidget *parent, Store &store, const QJsonObject &existing)
     int position = 0;
     for (int mode : {3, 4, 1, 2}) {
         auto *option = new QRadioButton(repeatLabel(mode), &frequencies);
+        option->setStyle(optionStyle);
         option->setAttribute(Qt::WA_LayoutUsesWidgetRect);
         option->setFixedHeight(optionHeight);
         choices.addButton(option, mode);

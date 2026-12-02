@@ -210,7 +210,7 @@ QWidget *Home::profilePage() {
         card->setCheckable(true);
         m_choices->addButton(card);
         const int slot = cards->count();
-        cards->addWidget(card, slot / 2, slot % 2);
+        cards->addWidget(card, slot / 3, slot % 3);
         connect(card, &QToolButton::toggled, card, [card, title = type.label](bool on) {
             card->setText(on ? QStringLiteral("✓  ") + title : title);
         });

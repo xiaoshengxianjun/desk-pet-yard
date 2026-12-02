@@ -7,7 +7,7 @@ struct PetType {
     QString assetBase() const { return ":/assets/" + species + "/" + coat; }
 };
 
-const std::array<PetType, 4> &petTypes();
+const std::array<PetType, 6> &petTypes();
 const PetType &petType(const QString &species);
 
 const PetType *petForCoat(const QByteArray &coat);

@@ -127,9 +127,9 @@ int testPrototype(QApplication &app, Yard &yard, Store &store) {
         };
         const auto originMask = pony.mask();
         const QPoint corner = pony.position() + QPoint(pony.width(), pony.height());
-        for (const QString species : {QStringLiteral("dog"), QStringLiteral("cat")}) {
+        for (const auto &type : petTypes()) {
+            const auto &species = type.species;
             trigger("pet-" + species);
-            const auto &type = petType(species);
             expect(pony.species() == species && !pony.mask().isEmpty() &&
                        !QImage(type.assetBase() + "-portrait.png").isNull(), "companion assets and selection");
             expect(store.read("pet")["coat"] == type.coat, "companion coat persisted");
@@ -242,10 +242,9 @@ int main(int argc, char **argv) {
         return testReminderBubble(app);
     if (args.contains("--smoke-lan"))
         return testVisit(app, "calf");
-    if (args.contains("--smoke-lan-dog"))
-        return testVisit(app, "dog");
-    if (args.contains("--smoke-lan-cat"))
-        return testVisit(app, "cat");
+    for (const auto &type : petTypes())
+        if (args.contains("--smoke-lan-" + type.species))
+            return testVisit(app, type.species);
     if (args.contains("--smoke-adoption"))
         return testAdoption();
     if (args.contains("--smoke-lifecycle"))

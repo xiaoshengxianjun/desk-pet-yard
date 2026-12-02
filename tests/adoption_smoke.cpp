@@ -164,10 +164,15 @@ int testAdoption() {
             f.window->findChild<QPushButton *>("page2")->click();
             f.window->findChild<QCheckBox *>("allowVisits")->click();
             f.window->findChild<QPushButton *>("page0")->click();
-            f.chestnut->click();
-            f.name->setText(QStringLiteral("栗子"));
+            auto *dragon = f.window->findChild<QToolButton *>("dragon");
+            auto *snake = f.window->findChild<QToolButton *>("snake");
+            if (!dragon || !snake)
+                qFatal("Missing reptile adoption cards");
+            dragon->click();
+            snake->click();
+            f.name->setText(QStringLiteral("小橘"));
             f.confirm->click();
-        }) && store.read("pet")["visitsAllowed"] == false, "first adoption can opt out before joining LAN");
+        }) && store.read("pet")["species"] == "snake" && store.read("pet")["visitsAllowed"] == false, "first adoption can opt out before joining LAN");
     }
     return errors ? 1 : 0;
 }

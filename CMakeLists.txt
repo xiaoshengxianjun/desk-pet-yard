@@ -33,7 +33,9 @@ endif()
 qt_add_qml_module(DeskPetYard URI DeskPet RESOURCE_PREFIX /qt/qml
     VERSION 1.0 NO_CACHEGEN QML_FILES qml/Pet.qml)
 qt_add_resources(yard_core pony_assets PREFIX "/"
-    FILES assets/dog/village.png assets/dog/village-portrait.png
+    FILES assets/dragon/jade.png assets/dragon/jade-portrait.png
+          assets/snake/corn.png assets/snake/corn-portrait.png
+          assets/dog/village.png assets/dog/village-portrait.png
           assets/cat/tabby.png assets/cat/tabby-portrait.png
           assets/pony/chestnut.png assets/calf/piebald.png assets/animations.json assets/pony/icon.png
           assets/pony/chestnut-portrait.png assets/calf/piebald-portrait.png
@@ -93,8 +95,9 @@ if(BUILD_TESTING)
     qt_add_resources(DeskPetYardTests test_qml PREFIX "/qt/qml/DeskPet" FILES qml/Pet.qml)
     if(NOT CMAKE_CROSSCOMPILING)
         add_test(NAME prototype-smoke COMMAND DeskPetYardTests --smoke-test)
-        add_test(NAME loopback-dog COMMAND DeskPetYardTests --smoke-lan-dog)
-        add_test(NAME loopback-cat COMMAND DeskPetYardTests --smoke-lan-cat)
+        foreach(species dog cat dragon snake)
+            add_test(NAME loopback-${species} COMMAND DeskPetYardTests --smoke-lan-${species})
+        endforeach()
         add_test(NAME loopback-visit COMMAND DeskPetYardTests --smoke-lan)
         add_test(NAME reminder-bubble COMMAND DeskPetYardTests --smoke-bubble)
         set_tests_properties(reminder-bubble PROPERTIES TIMEOUT 75 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
@@ -108,7 +111,7 @@ if(BUILD_TESTING)
         add_test(NAME frenzy-dragged-home COMMAND DeskPetYardTests --smoke-frenzy-left)
         add_test(NAME edge-run-from-right COMMAND DeskPetYardTests --smoke-edge-run)
         add_test(NAME edge-run-from-left COMMAND DeskPetYardTests --smoke-edge-run-left)
-        set_tests_properties(prototype-smoke yard-management automatic-neighborhood loopback-visit loopback-dog loopback-cat first-adoption process-lifecycle idle-frames pet-menu-frenzy frenzy-turn-spacing frenzy-dragged-home edge-run-from-right edge-run-from-left
+        set_tests_properties(prototype-smoke yard-management automatic-neighborhood loopback-visit loopback-dog loopback-cat loopback-dragon loopback-snake first-adoption process-lifecycle idle-frames pet-menu-frenzy frenzy-turn-spacing frenzy-dragged-home edge-run-from-right edge-run-from-left
             PROPERTIES TIMEOUT 25 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
         set_tests_properties(pet-menu-frenzy frenzy-dragged-home edge-run-from-right edge-run-from-left PROPERTIES TIMEOUT 75)
     endif()
