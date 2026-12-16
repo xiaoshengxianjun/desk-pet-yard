@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(DeskPetYard VERSION 0.1.3 LANGUAGES CXX)
+project(DeskPetYard VERSION 0.1.4 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 find_package(Qt6 6.8 REQUIRED COMPONENTS Quick Widgets Sql Network)
@@ -33,7 +33,11 @@ endif()
 qt_add_qml_module(DeskPetYard URI DeskPet RESOURCE_PREFIX /qt/qml
     VERSION 1.0 NO_CACHEGEN QML_FILES qml/Pet.qml)
 qt_add_resources(yard_core pony_assets PREFIX "/"
-    FILES assets/dragon/jade.png assets/dragon/jade-portrait.png
+    FILES assets/rabbit/cream.png assets/rabbit/cream-portrait.png
+          assets/pig/rose.png assets/pig/rose-portrait.png
+          assets/mouse/pearl.png assets/mouse/pearl-portrait.png
+          assets/rooster/copper.png assets/rooster/copper-portrait.png
+          assets/dragon/jade.png assets/dragon/jade-portrait.png
           assets/snake/corn.png assets/snake/corn-portrait.png
           assets/dog/village.png assets/dog/village-portrait.png
           assets/cat/tabby.png assets/cat/tabby-portrait.png
@@ -50,7 +54,7 @@ set_target_properties(DeskPetYard PROPERTIES
     MACOSX_BUNDLE_GUI_IDENTIFIER "app.deskpetyard.desktop"
     MACOSX_BUNDLE_BUNDLE_NAME "桌角小宠"
     MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION}"
-    MACOSX_BUNDLE_BUNDLE_VERSION 6)
+    MACOSX_BUNDLE_BUNDLE_VERSION 7)
 if(APPLE)
     enable_language(OBJCXX)
     target_sources(yard_core PRIVATE src/panel_mac.mm)
@@ -95,7 +99,7 @@ if(BUILD_TESTING)
     qt_add_resources(DeskPetYardTests test_qml PREFIX "/qt/qml/DeskPet" FILES qml/Pet.qml)
     if(NOT CMAKE_CROSSCOMPILING)
         add_test(NAME prototype-smoke COMMAND DeskPetYardTests --smoke-test)
-        foreach(species dog cat dragon snake)
+        foreach(species dog cat dragon snake mouse rooster rabbit pig)
             add_test(NAME loopback-${species} COMMAND DeskPetYardTests --smoke-lan-${species})
         endforeach()
         add_test(NAME loopback-visit COMMAND DeskPetYardTests --smoke-lan)
@@ -111,7 +115,7 @@ if(BUILD_TESTING)
         add_test(NAME frenzy-dragged-home COMMAND DeskPetYardTests --smoke-frenzy-left)
         add_test(NAME edge-run-from-right COMMAND DeskPetYardTests --smoke-edge-run)
         add_test(NAME edge-run-from-left COMMAND DeskPetYardTests --smoke-edge-run-left)
-        set_tests_properties(prototype-smoke yard-management automatic-neighborhood loopback-visit loopback-dog loopback-cat loopback-dragon loopback-snake first-adoption process-lifecycle idle-frames pet-menu-frenzy frenzy-turn-spacing frenzy-dragged-home edge-run-from-right edge-run-from-left
+        set_tests_properties(prototype-smoke yard-management automatic-neighborhood loopback-visit loopback-dog loopback-cat loopback-dragon loopback-snake loopback-mouse loopback-rooster loopback-rabbit loopback-pig first-adoption process-lifecycle idle-frames pet-menu-frenzy frenzy-turn-spacing frenzy-dragged-home edge-run-from-right edge-run-from-left
             PROPERTIES TIMEOUT 25 ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_BACKEND=software")
         set_tests_properties(pet-menu-frenzy frenzy-dragged-home edge-run-from-right edge-run-from-left PROPERTIES TIMEOUT 75)
     endif()

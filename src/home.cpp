@@ -184,7 +184,7 @@ Home::Home(Store &store, bool adopting)
     }
     shell->addWidget(rail);
     shell->addWidget(m_pages, 1);
-    resize(660, qMin(520, screen()->availableGeometry().height() - 60));
+    resize(qMin(830, screen()->availableGeometry().width() - 40), qMin(520, screen()->availableGeometry().height() - 60));
     validate();
     refreshTasks();
 }
@@ -217,14 +217,14 @@ QWidget *Home::profilePage() {
         card->setAccessibleName(type.label);
         card->setText(type.label);
         card->setIcon(QIcon(type.assetBase() + "-portrait.png"));
-        card->setIconSize({118, 86});
+        card->setIconSize({90, 80});
         card->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         card->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
         card->setFocusPolicy(Qt::StrongFocus);
         card->setCheckable(true);
         m_choices->addButton(card);
         const int slot = cards->count();
-        cards->addWidget(card, slot / 3, slot % 3);
+        cards->addWidget(card, slot / 5, slot % 5);
         connect(card, &QToolButton::toggled, card, [card, title = type.label](bool on) {
             card->setText(on ? QStringLiteral("✓  ") + title : title);
         });

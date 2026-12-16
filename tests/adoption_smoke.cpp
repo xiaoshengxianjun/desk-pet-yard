@@ -174,5 +174,30 @@ int testAdoption() {
             f.confirm->click();
         }) && store.read("pet")["species"] == "snake" && store.read("pet")["visitsAllowed"] == false, "first adoption can opt out before joining LAN");
     }
+    for (const auto &species : {QStringLiteral("mouse"), QStringLiteral("rooster"),
+                                QStringLiteral("rabbit"), QStringLiteral("pig")}) {
+        QTemporaryDir fresh;
+        if (!fresh.isValid())
+            return 1;
+        Store store(fresh.path());
+        check(openWith(store, [&](Form f) {
+            auto *card = f.window->findChild<QToolButton *>(species);
+            auto *scroll = f.window->findChild<QScrollArea *>("profileScroll");
+            if (!scroll || !card || card->icon().pixmap(card->iconSize()).isNull())
+                qFatal("Missing adoption controls or pet portrait");
+            auto reveal = [scroll](QWidget *control) {
+                scroll->ensureWidgetVisible(control);
+                QApplication::processEvents();
+                if (control->visibleRegion().isEmpty())
+                    qFatal("Unreachable adoption control: %s", qPrintable(control->objectName()));
+            };
+            reveal(card);
+            card->click();
+            reveal(f.name);
+            f.name->setText(QStringLiteral("豆豆"));
+            reveal(f.confirm);
+            f.confirm->click();
+        }) && store.read("pet")["species"] == species, "new companion adopted");
+    }
     return errors ? 1 : 0;
 }
